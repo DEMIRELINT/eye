@@ -56,6 +56,11 @@ docs/DESIGN.md    # tam tasarım raporu — kararların gerekçesi
 - Türkçe: kullanıcıya görünen metinler (event description, UI). İngilizce: kod,
   değişken/fonksiyon adları, commit mesajları.
 
+## Git İş Akışı
+Her aşama bitince: push yap, branch temizliğini SEN yap (checkout main, pull,
+branch -d). PR açmak ve merge etmek KULLANICIYA aittir — bunu asla otomatik
+yapma, sadece "PR'a hazır" de ve bekle.
+
 ## Ben kimim (Claude Code'a not)
 İki geliştirici de bu alanda ilk kez çalışıyor, elle kod yazma deneyimleri sınırlı.
 Bu yüzden: açıklayıcı ol ama abartma, karmaşık/"akıllı" kısayollardan kaçın,
