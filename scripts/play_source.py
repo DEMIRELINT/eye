@@ -1,11 +1,11 @@
-"""Video kaynagini oynatip uzerine tespit + track ID cizen gelistirme scripti.
+"""Video kaynagini oynatip tespit + takip + olay uretimini calistiran gelistirme scripti.
 
-Asama 3: kaynak -> tespit -> takip -> ekran. Olay motoru, SQLite kaydi ve API
-YOK (CLAUDE.md KESIN KURAL 1).
+Asama 4: kaynak -> tespit -> takip -> olay -> SQLite + kanit karesi -> ekran.
+API, WebSocket ve dashboard YOK (CLAUDE.md KESIN KURAL 1).
 
-Cizim yalnizca ekrana giden kare uzerinde yapilir. Bu asamada diske kare
-yazilmiyor; kanit karesi eklendiginde de cizimli goruntu ASLA diske gitmez
-(KESIN KURAL 2).
+Cizim yalnizca ekrana giden kare uzerinde yapilir; diske yazilan kanit karesi
+HAM haliyle kalir (KESIN KURAL 2). Bunu saglayan sey dongudeki sira:
+motor cizimden ONCE cagirilir.
 
 Kullanim:
     python scripts/play_source.py
@@ -19,10 +19,13 @@ from collections import deque
 import cv2
 
 from src.config import Settings, get_settings
+from src.events.engine import EventEngine
+from src.events.system_rules import ObjectEnteredRule, TrackLostRule, TrackRecoveredRule
 from src.inference.detector import Detector
 from src.ingest.file_source import FileSource
 from src.ingest.frame_source import Frame
-from src.storage.schemas import Detection, Track
+from src.storage.repository import Repository
+from src.storage.schemas import Detection, Event, Track
 from src.tracking.tracker import Tracker
 
 WINDOW_TITLE = "EYE - kaynak onizleme"
@@ -102,17 +105,10 @@ def _numeric_track_id(track_id: str) -> int:
     return int(digits) if digits.isdigit() else 0
 
 
-def log_recovered_tracks(tracks: list[Track], previous_status: dict[str, str]) -> None:
-    """Kaybolup geri donen track'leri konsola yazar ve durum defterini gunceller.
-
-    Bu, Asama 4'teki `track_recovered` olayinin CANLI ONIZLEMESIDIR - burada
-    Event URETILMEZ, sadece log basilir (KESIN KURAL 1).
-    """
-    for track in tracks:
-        was = previous_status.get(track.track_id)
-        if was == "lost" and track.status == "active":
-            print(f"track #{_numeric_track_id(track.track_id)} yeniden eslesti")
-        previous_status[track.track_id] = track.status
+def log_events(events: list[Event]) -> None:
+    """Uretilen her olayi konsola tek satir Turkce log olarak yazar."""
+    for event in events:
+        print(f"[{event.ts.strftime('%H:%M:%S')}] {event.description} ({event.track_id})")
 
 
 def draw_overlay(
@@ -121,15 +117,17 @@ def draw_overlay(
     process_fps: float,
     detection_count: int,
     track_count: int,
+    event_count: int,
 ) -> None:
-    """Kare numarasi, islem FPS'i, tespit ve track sayisini sag ust koseye yazar."""
+    """Kare numarasi, islem FPS'i, tespit/track ve olay sayisini sag ust koseye yazar."""
     height, width = frame.shape[:2]
     lines = [
         f"Frame: {frame_index}",
-        # DESIGN §3'un olctugu sayi bu: okuma + tespit + takip + cizim dahil dongu hizi.
+        # DESIGN §3'un olctugu sayi bu: okuma + tespit + takip + olay + cizim dahil dongu hizi.
         f"Islem FPS: {process_fps:.1f}",
         f"Tespit: {detection_count}",
         f"Track: {track_count}",
+        f"Event: {event_count}",
     ]
 
     for row, text in enumerate(lines):
@@ -141,18 +139,24 @@ def draw_overlay(
         cv2.putText(frame, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
 
 
-def play(settings: Settings) -> None:
-    """Kaynagi acar, her kareye tespit uygulayip pencerede gosterir; 'q' ile durur."""
+def play(settings: Settings, repository: Repository) -> None:
+    """Kaynagi acar, her kareye tespit/takip/olay isler ve gosterir; 'q' ile durur."""
     frame_times: deque[float] = deque(maxlen=FPS_WINDOW)
 
     detector = Detector(settings)
     tracker = Tracker(settings)
+    # Kural listesi motora DISARIDAN verilir; motor hangi kurallarin var
+    # oldugunu bilmez (DESIGN §4). Yeni kural eklemek = bu listeye bir satir.
+    engine = EventEngine(
+        settings,
+        repository,
+        [ObjectEnteredRule(), TrackLostRule(), TrackRecoveredRule()],
+    )
     # Model yuklemeleri (ve gerekirse indirmeleri) dongu baslamadan yapilir ki
     # ilk karenin suresi FPS olcumunu bozmasin.
     detector.load()
     tracker.load()
-    # track_id -> son gorulen durum; "yeniden eslesti" log'u bunun uzerinden calisir.
-    previous_status: dict[str, str] = {}
+    event_count = 0
 
     # WINDOW_NORMAL: kullanici pencereyi fareyle kucultup buyutebilsin.
     cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
@@ -172,14 +176,26 @@ def play(settings: Settings) -> None:
 
             detections = detector.detect(frame)
             tracks = tracker.update(detections, frame)
-            log_recovered_tracks(tracks, previous_status)
+
+            # SIRA KRITIK (KESIN KURAL 2): motor CIZIMDEN ONCE cagirilir.
+            # Kanit karesi bu ham goruntuden yazilir; draw_tracks() kareyi
+            # yerinde degistirdigi icin sonra cagirmak kanita bbox bulastirirdi.
+            events = engine.process(tracks, frame)
+            log_events(events)
+            event_count += len(events)
+
             track_count = draw_tracks(frame, tracks, detections)
             processed += 1
 
-            # Zaman damgasi tespit+takipten SONRA alinir ki olculen hiz onlari kapsasin.
+            # Zaman damgasi tespit+takip+olaydan SONRA alinir ki olculen hiz onlari kapsasin.
             frame_times.append(time.perf_counter())
             draw_overlay(
-                frame, source.frame_index, measured_fps(frame_times), len(detections), track_count
+                frame,
+                source.frame_index,
+                measured_fps(frame_times),
+                len(detections),
+                track_count,
+                event_count,
             )
 
             cv2.imshow(WINDOW_TITLE, frame)
@@ -192,6 +208,7 @@ def play(settings: Settings) -> None:
     elapsed = time.perf_counter() - started_at
     if processed > 0 and elapsed > 0.0:
         print(f"Ortalama islem hizi: {processed / elapsed:.1f} FPS ({processed} kare / {elapsed:.1f} sn)")
+    print(f"Uretilen olay sayisi: {event_count} - kayit: {repository.path}")
 
 
 def measured_fps(frame_times: deque[float]) -> float:
@@ -211,7 +228,9 @@ def main() -> int:
     settings = resolve_settings(args.source)
 
     try:
-        play(settings)
+        # with: semayi hazirlar ve hata olsa da baglantiyi kapatir.
+        with Repository(settings) as repository:
+            play(settings, repository)
     except (FileNotFoundError, RuntimeError) as error:
         print(f"Hata: {error}")
         return 1
