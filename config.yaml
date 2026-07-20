@@ -29,10 +29,17 @@ detection:
 
 tracking:
   tracker_config: "botsort.yaml"
-  # DESIGN §4: kisa kapanmalarda track ID korunsun diye ReID acik.
-  with_reid: true
+  # DESIGN §4 ReID'i ISTER (kisa kapanmalarda track ID korunsun diye) ve kod
+  # tarafi hazirdir. Ancak CPU'da olculen maliyet 14.6 ms/kare: uctan uca FPS
+  # 17.5 -> 14.7'ye dusuyor, yani DESIGN §3'teki >=15 hedefinin altina.
+  # Bu yuzden CPU'da varsayilan KAPALI. CUDA wheel kurulunca true yapmak yeterli.
+  with_reid: false
   # Kamera sabit oldugu icin hareket kompanzasyonu kapali (hiz kazanci).
   gmc_method: "none"
+  # ReID kodlayici agirligi. botsort.yaml'daki "auto" bizim akisimizda ReID'i
+  # sessizce kapatir (bkz. src/tracking/tracker.py docstring), bu yuzden gercek
+  # bir agirlik veriyoruz. Ilk calistirmada iner, *.pt gitignore'da.
+  reid_model: "yolo11n-cls.pt"
 
 storage:
   database_path: "data/eye.db"
