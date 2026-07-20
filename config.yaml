@@ -7,7 +7,7 @@ project_name: "EYE"
 camera:
   # Video dosyasi yolu VEYA RTSP URL'i. FileSource/RTSPSource secimi buna gore yapilir.
   # Goreli yollar repo kokune gore cozulur. scripts/play_source.py bu degeri okur.
-  source: "data/sample.mp4"
+  source: "data/15396218_1920_1080_25fps.mp4"
   camera_id: "cam-01"
   # RTSP akisi koptugunda yeniden baglanma denemeleri arasi bekleme (DESIGN §9.2)
   reconnect_delay_s: 3.0
@@ -33,6 +33,9 @@ tracking:
   # tarafi hazirdir. Ancak CPU'da olculen maliyet 14.6 ms/kare: uctan uca FPS
   # 17.5 -> 14.7'ye dusuyor, yani DESIGN §3'teki >=15 hedefinin altina.
   # Bu yuzden CPU'da varsayilan KAPALI. CUDA wheel kurulunca true yapmak yeterli.
+  # NOT: asagidaki proximity_thresh duzeltmesinden sonra ReID artik GERCEKTEN
+  # is yapiyor (kapanma testinde track 36 -> 12, kimlik korunuyor - DESIGN §10.1).
+  # Yine de CPU'da uctan uca 13.3 -> 10.2 FPS'e dusurdugu icin varsayilan kapali.
   with_reid: false
   # Kamera sabit oldugu icin hareket kompanzasyonu kapali (hiz kazanci).
   gmc_method: "none"
@@ -40,6 +43,16 @@ tracking:
   # sessizce kapatir (bkz. src/tracking/tracker.py docstring), bu yuzden gercek
   # bir agirlik veriyoruz. Ilk calistirmada iner, *.pt gitignore'da.
   reid_model: "yolo11n-cls.pt"
+  # ReID'in IoU kapisi (DESIGN §10). Ultralytics varsayilani 0.5.
+  # Olculdu: kapanma sirasindaki Kalman kaymasi ortusmeyi SIFIRLIYOR, bu yuzden
+  # 0.1 bile yetmiyor (maske "IoU mesafesi > 1 - esik" oldugu icin 0.0 gerekiyor).
+  # Bu klipte kapanma sonrasi korunan kimlik: 0.1 -> hicbiri, 0.0 -> 2/3.
+  # BEDELI: uzamsal kisit tamamen kalkar, benzer gorunen iki arac birlesebilir.
+  # Kalibrasyon fazinda gozden gecirilecek.
+  proximity_thresh: 0.0
+  # Ikinci ayar dugmesi. null = Ultralytics varsayilani (0.8) kullanilir.
+  # Once proximity_thresh'in etkisi olculsun diye simdilik degistirilmiyor.
+  appearance_thresh: null
 
 storage:
   database_path: "data/eye.db"

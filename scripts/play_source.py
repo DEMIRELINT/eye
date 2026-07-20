@@ -17,6 +17,7 @@ import time
 from collections import deque
 
 import cv2
+import numpy as np
 
 from src.config import Settings, get_settings
 from src.events.engine import EventEngine
@@ -33,16 +34,15 @@ WINDOW_TITLE = "EYE - kaynak onizleme"
 # bakmak sayiyi okunamayacak kadar zipzip oynatiyor.
 FPS_WINDOW = 30
 
-# Track ID'ye gore donen renk paleti (BGR). Sinifa degil ID'ye baglamak
-# bilincli: ID degisirse renk de degisir, yani takip hatasi ekranda hemen gorulur.
-TRACK_COLORS = [
-    (0, 255, 0),
-    (255, 128, 0),
-    (0, 200, 255),
-    (255, 0, 200),
-    (0, 128, 255),
-    (200, 255, 0),
-]
+# Altin aci (137.508 derece): ardisik track ID'lere HSV cemberinde birbirinden
+# mumkun oldugunca uzak renkler verir ve uzun sure tekrar etmez.
+#
+# NEDEN boyle: onceki surumde 6 renklik sabit bir palet vardi ve renk
+# "track_id % 6" ile secilirdi. Renk ID'ye bagliydi ki ID degisimi ekranda
+# hemen gorulsun - ama 6 renkle trk_0001 ile trk_0025 AYNI renge dusuyordu,
+# yani kimlik degisimi tam da gizlenmesi gereken yerde gizleniyordu.
+# (Bu, ReID deneyinde gercek bir yanlis okumaya yol acti.)
+GOLDEN_ANGLE_DEG = 137.508
 
 
 def parse_args() -> argparse.Namespace:
@@ -86,7 +86,7 @@ def draw_tracks(frame: Frame, tracks: list[Track], detections: list[Detection]) 
             continue
 
         x, y, width, height = detection.bbox
-        color = TRACK_COLORS[_numeric_track_id(track.track_id) % len(TRACK_COLORS)]
+        color = track_color(track.track_id)
         cv2.rectangle(frame, (x, y), (x + width, y + height), color, 2)
 
         label = f"#{_numeric_track_id(track.track_id)} {track.object_class} {detection.confidence:.2f}"
@@ -103,6 +103,18 @@ def _numeric_track_id(track_id: str) -> int:
     """"trk_0231" -> 231; ekranda kisa okunsun diye."""
     _, _, digits = track_id.partition("_")
     return int(digits) if digits.isdigit() else 0
+
+
+def track_color(track_id: str) -> tuple[int, int, int]:
+    """Track ID'den kararli ve birbirinden ayirt edilebilir bir BGR renk uretir.
+
+    Ayni ID her kosuda ayni rengi alir (Python'un hash'i tohumlandigi icin
+    hash() KULLANILMAZ); ardisik ID'ler altin aci sayesinde cok farkli renkler alir.
+    """
+    hue = int((_numeric_track_id(track_id) * GOLDEN_ANGLE_DEG) % 180)  # OpenCV'de ton 0-179
+    pixel = np.uint8([[[hue, 200, 255]]])  # canli ve parlak: koyu arka planda okunur
+    blue, green, red = cv2.cvtColor(pixel, cv2.COLOR_HSV2BGR)[0][0]
+    return int(blue), int(green), int(red)
 
 
 def log_events(events: list[Event]) -> None:

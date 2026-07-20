@@ -64,6 +64,18 @@ class TrackingSettings(BaseModel):
     # besledigimiz icin o vektorler yoktur ve ReID sessizce devre disi kalir.
     # Gercek bir agirlik vermek, with_reid=true'yu anlamli kilan sarttir.
     reid_model: str = "yolo11n-cls.pt"
+    # BoT-SORT, gorunum (ReID) karsilastirmasini bir IoU testinin ARKASINA gizler:
+    # bot_sort.py:get_dists icinde IoU'su dusuk ciftler icin gorunum mesafesi 1.0'a
+    # sabitlenir. Ultralytics varsayilani 0.5 iken, kapanma sirasindaki Kalman
+    # kaymasi IoU'yu sifirladigi icin ReID tam da gerekli oldugu anda devre disi
+    # kaliyordu (bkz. DESIGN §10). Dusuk deger = ReID'e daha genis alan.
+    # 0.0 = kapi tamamen acik. Olculdu: 0.1'de bile kapanma sonrasi hicbir kimlik
+    # korunmuyor, cunku Kalman kaymasi ortusmeyi sifirliyor (DESIGN §10).
+    proximity_thresh: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Gorunum benzerligi esigi - ReID'in ikinci ayar dugmesi. None birakilirsa
+    # Ultralytics'in kendi varsayilani (botsort.yaml) kullanilir; once
+    # proximity_thresh'in etkisi olculsun diye simdilik dokunulmuyor.
+    appearance_thresh: float | None = None
 
 
 class StorageSettings(BaseModel):
