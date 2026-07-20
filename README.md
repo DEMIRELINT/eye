@@ -3,8 +3,13 @@
 Sabit kameradan gelen görüntüyü tespit → takip → yapılandırılmış olay kaydına
 dönüştürür ve bir web dashboard'unda canlı olarak gösterir.
 
-> **Durum: Aşama 1 — kaynak → ekran.** Video dosyası `FileSource` üzerinden
-> okunup ekranda oynatılabiliyor. Tespit, takip ve olay kaydı henüz yazılmadı.
+> **Durum: Aşama 2 — tespit ekranda çalışıyor.** Video dosyası `FileSource`
+> üzerinden okunuyor, YOLO11n ile tespit ediliyor ve kutular ekrana çiziliyor.
+> Takip (BoT-SORT), olay motoru, SQLite kaydı ve API henüz yazılmadı.
+>
+> Ölçülen işlem hızı: **17.9 FPS @ 1080p, CPU** (498 kare / 27.8 sn,
+> `data/sample.mp4`). DESIGN §3'teki ≥15 FPS hedefi CPU'da bile tutuyor;
+> GPU (CUDA wheel) ölçümü henüz yapılmadı — aşağıdaki TODO'ya bakın.
 
 Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 
@@ -16,10 +21,14 @@ Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 # Python bağımlılıkları
 .venv/Scripts/pip install -e ".[dev]"
 
-# Testler
+# Testler (hızlı olanlar; model indiren "slow" testler atlanır)
 .venv/Scripts/pytest
 
-# Video kaynağını ekranda oynat — çıkmak için 'q'
+# Gerçek modeli yükleyen smoke test — ilk çalıştırmada yolo11n.pt iner
+.venv/Scripts/pytest -m slow
+
+# Video kaynağını tespitlerle ekranda oynat — çıkmak için 'q'
+# Pencere yeniden boyutlandırılabilir; sağ üstte kare no / işlem FPS / tespit sayısı.
 # Kaynak varsayılan olarak config.yaml'daki camera.source'tan gelir.
 .venv/Scripts/python scripts/play_source.py
 
@@ -35,8 +44,9 @@ Ayarlar için `.env.example` dosyasını `.env` olarak kopyalayın. Varsayılanl
 
 ### Açık TODO'lar
 
-- **GPU:** `torch` şu an ultralytics ile CPU sürümü olarak gelebilir. RTX 2060
-  üzerinde CUDA kullanmak için PyTorch'un CUDA wheel'i ayrıca kurulmalı.
+- **GPU:** `torch` şu an CPU sürümü (`2.13.0+cpu`, `torch.cuda.is_available()`
+  False). RTX 2060 üzerinde CUDA kullanmak için PyTorch'un CUDA wheel'i ayrıca
+  kurulmalı; sonrasında `config.yaml` içinde `detection.device: "cuda"` yeterli.
 - **Dashboard:** Node.js henüz kurulu değil. Kurulduktan sonra:
   `cd dashboard && npm install && npm run dev`
 - **Docker:** `docker-compose.yml` iki servisi tanımlıyor ama Dockerfile'lar

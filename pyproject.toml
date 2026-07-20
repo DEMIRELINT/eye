@@ -43,3 +43,9 @@ packages = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Yavas testler (gercek model yukleyenler) duz `pytest` kosusunu yavaslatmasin.
+# Calistirmak icin: pytest -m slow
+addopts = "-m 'not slow'"
+markers = [
+    "slow: gercek modeli yukler/indirir; varsayilan kosuda atlanir",
+]

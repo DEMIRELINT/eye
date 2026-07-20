@@ -16,6 +16,8 @@ detection:
   model_name: "yolo11n.pt"
   # DESIGN §9.3: 0.5 ile basla, gercek veriyle kalibre edilecek.
   confidence_threshold: 0.5
+  # Kurulu torch su an CPU-only. CUDA wheel kurulunca "cuda" yapilmasi yeterli.
+  device: "cpu"
   # COCO sinif adlari. car/truck/bus, Detector icinde "vehicle" olarak normalize edilir.
   classes_of_interest:
     - person
