@@ -45,8 +45,10 @@ docs/DESIGN.md    # tam tasarım raporu — kararların gerekçesi
    §5'teki JSON şeması üzerinden konuşurlar.
 4. **Confidence threshold, model adı, API anahtarları — hiçbiri hardcode edilmez.**
    Config dosyasından okunur.
-5. **`main` branch'e doğrudan push yok.** Her değişiklik branch + PR. Review
-   olmadan merge etme.
+5. **`main` branch'e doğrudan push yok. Solo/tek geliştiricili branch'lerde
+   push+PR+merge kullanıcı onayı beklenmeden otomatik yapılabilir (bkz. §Git İş
+   Akışı). Takım arkadaşının açtığı PR'larda bu istisna GEÇERLİ DEĞİL — mutlaka
+   kullanıcı review'i ve onayı gerekir, otomatik merge edilmez.**
 6. **Ham video/görüntü verisi asla commit edilmez.** `frames/`, `*.mp4`, `*.avi`
    gitignore'da olmalı. Sadece kısa, anonimleştirilmiş örnek klipler repoya girebilir.
 
