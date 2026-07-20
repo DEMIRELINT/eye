@@ -286,6 +286,59 @@ sağ dar panel olay günlüğü (zaman damgalı), alt ince şerit sistem durumu
 | SQLite | PostgreSQL vb. | Tek makine, düşük yazma hacmi (event/track). Sunucu kurulum yükü yok. |
 | 2 container | 5 container / monolit | Modülerlik kodda; operasyonel yükü 2 kişilik ekibe göre dengele. |
 
+### 10.1 Ölçülmüş bulgu: ReID varsayılan `proximity_thresh` ile işlevsizdi
+
+**Belirti.** BoT-SORT `with_reid: true` ile çalışıyor ve ölçülebilir bir bedel
+ödetiyordu (CPU'da ~14.6 ms/kare, uçtan uca %19 FPS kaybı), ancak takip
+sonucunu **hiç değiştirmiyordu**. Üç ayrı klipte ReID açık/kapalı koşuları
+neredeyse birebir aynı track ID'lerini üretti. Bir kişinin önünden araç geçtiği
+~1 saniyelik kapanma testinde (kare 120 → 170) kapanma öncesi `0001, 0003, 0017`
+olan kimlikler sonrasında `0025, 0027, 0029` oldu — **hiçbiri korunmadı.**
+
+**Kök sebep — iki aşamalı.**
+
+1. *Kalman kayması.* Kapanmadan önceki kutu titremesi Kalman filtresi tarafından
+   hız olarak yorumlanıyor. Ölçüm kesilince bu sahte hız ekstrapole ediliyor ve
+   **hareketsiz duran** kişilerin tahmini konumu 25 karede 40–70 piksel kayıyor.
+   Kişi geri geldiğinde tahmin kutusuyla gerçek kutunun örtüşmesi sıfıra iniyor.
+2. *ReID'in IoU kapısının arkasında olması.* `bot_sort.py:get_dists`:
+
+   ```python
+   dists_mask = dists > (1 - self.proximity_thresh)   # dists = IoU mesafesi
+   emb_dists[dists_mask] = 1.0                        # ortusme dusukse gorunum YOK SAYILIR
+   ```
+
+   Görünüm karşılaştırması yalnızca IoU testini geçen çiftler için yapılıyor.
+   (1) örtüşmeyi sıfırladığı için ReID **tam da çözmesi gereken durumda**
+   devre dışı kalıyor.
+
+**Düzeltme.** `tracking.proximity_thresh` config'e alındı (KESİN KURAL 4) ve
+`0.0` yapıldı. Ara değerler yetmiyor: maske `IoU mesafesi > 1 - eşik` biçiminde
+olduğu için, örtüşme tam sıfırken (mesafe = 1.0) kapıyı ancak eşik 0.0 açıyor.
+
+**Ölçüm (aynı klip, kapanma testi, ReID açık):**
+
+| `proximity_thresh` | Korunan kimlik | Toplam track |
+|---|---|---|
+| 0.1 (ve 0.08) | hiçbiri | 30 |
+| 0.05 | 1 / 3 | 30 |
+| 0.02 | 1 / 3 | 28 |
+| **0.0** | **2 / 3** | **12** |
+
+Kontrol deneyi kazancın gerçekten ReID'den geldiğini doğruluyor: `0.0` ile ReID
+**kapalı** 36 track ve korunan kimlik yok; ReID **açık** 12 track ve kimlik
+korunuyor. (Sahnedeki gerçek nesne sayısı ~10-12, yani 12 gerçeğe yakın.)
+
+**Bilinen bedel.** `0.0` uzamsal kısıtı tamamen kaldırır; benzer görünen iki
+araç birleşebiliyor (bir track'in kutu genişliği 951→155 piksel değişerek ön
+plandaki arabayla uzaktaki aracı birleştirdi). `appearance_thresh` de config'e
+alındı ama bu bulguda etkisiz çıktı (0.4 / 0.25 sonucu değiştirmedi); ikinci
+ayar düğmesi olarak kalibrasyon fazına bırakıldı.
+
+**Genel ders.** Bir ayarın açık olması çalıştığı anlamına gelmiyor. `with_reid`
+`true` görünüyor, ReID modeli yükleniyor, CPU harcıyor — ama sonuca etkisi sıfır.
+Bunu ancak A/B ölçümü ortaya çıkardı; kod okumakla ya da log'a bakmakla değil.
+
 ---
 
 ## 11. Ekip ve Süreç

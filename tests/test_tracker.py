@@ -256,3 +256,55 @@ def test_real_botsort_update_does_not_raise() -> None:
 
         assert isinstance(tracks, list)
         assert all(isinstance(t, Track) for t in tracks)
+
+
+def test_reid_thresholds_reach_botsort_from_settings() -> None:
+    """proximity/appearance esikleri config'den BoT-SORT'a geciyor (KESIN KURAL 4).
+
+    Bu test bir regresyon bekcisidir: proximity_thresh gecmezse ReID, kapanma
+    sirasindaki Kalman kaymasi yuzunden sessizce devre disi kalir (DESIGN §10).
+    Gercek model yuklenmemesi icin BOTSORT ve ReID kodlayicisi sahteyle degistirilir.
+    """
+    import ultralytics.trackers.bot_sort as bot_sort
+
+    yakalanan: dict[str, object] = {}
+
+    class _SahteBotsort:
+        def __init__(self, args: object) -> None:
+            yakalanan["args"] = args
+
+    orijinal = bot_sort.BOTSORT
+    bot_sort.BOTSORT = _SahteBotsort
+    try:
+        tracker = Tracker(
+            Settings(tracking={"proximity_thresh": 0.0, "appearance_thresh": 0.42})
+        )
+        tracker.load()
+    finally:
+        bot_sort.BOTSORT = orijinal
+
+    args = yakalanan["args"]
+    assert args.proximity_thresh == 0.0
+    assert args.appearance_thresh == 0.42
+
+
+def test_appearance_thresh_none_leaves_ultralytics_default() -> None:
+    """appearance_thresh None ise Ultralytics'in kendi varsayilanina dokunulmaz."""
+    import ultralytics.trackers.bot_sort as bot_sort
+
+    yakalanan: dict[str, object] = {}
+
+    class _SahteBotsort:
+        def __init__(self, args: object) -> None:
+            yakalanan["args"] = args
+
+    orijinal = bot_sort.BOTSORT
+    bot_sort.BOTSORT = _SahteBotsort
+    try:
+        tracker = Tracker(Settings(tracking={"appearance_thresh": None}))
+        tracker.load()
+    finally:
+        bot_sort.BOTSORT = orijinal
+
+    # botsort.yaml'daki deger korunur.
+    assert yakalanan["args"].appearance_thresh == 0.8

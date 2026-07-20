@@ -116,6 +116,11 @@ class Tracker:
         args.with_reid = tracking.with_reid
         args.model = tracking.reid_model
         args.device = self._settings.detection.device
+        # ReID'i IoU kapisinin arkasindan cikarir (DESIGN §10).
+        args.proximity_thresh = tracking.proximity_thresh
+        # None ise Ultralytics'in kendi varsayilanina dokunulmaz.
+        if tracking.appearance_thresh is not None:
+            args.appearance_thresh = tracking.appearance_thresh
 
         if tracking.with_reid:
             print(f"ReID acik, kodlayici yukleniyor: {tracking.reid_model} (ilk seferde inebilir)")
