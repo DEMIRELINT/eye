@@ -41,6 +41,9 @@ class DetectionSettings(BaseModel):
 
     model_name: str = "yolo11n.pt"
     confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    # Ultralytics'e aynen gecirilir: "cpu" | "cuda" | "auto" (bos birakilirsa Ultralytics secer).
+    # Cihaz secimi de bir ayardir - koda yazilmaz (KESIN KURAL 4).
+    device: str = "cpu"
     classes_of_interest: list[str] = Field(
         default_factory=lambda: ["person", "car", "truck", "bus", "bicycle", "motorcycle"]
     )
