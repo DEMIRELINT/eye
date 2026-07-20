@@ -1,0 +1,11 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.env
+frames/
+*.mp4
+*.avi
+*.mov
+*.pt
+*.onnx
+node_modules/
