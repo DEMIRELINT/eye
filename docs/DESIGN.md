@@ -331,9 +331,16 @@ korunuyor. (Sahnedeki gerçek nesne sayısı ~10-12, yani 12 gerçeğe yakın.)
 
 **Bilinen bedel.** `0.0` uzamsal kısıtı tamamen kaldırır; benzer görünen iki
 araç birleşebiliyor (bir track'in kutu genişliği 951→155 piksel değişerek ön
-plandaki arabayla uzaktaki aracı birleştirdi). `appearance_thresh` de config'e
-alındı ama bu bulguda etkisiz çıktı (0.4 / 0.25 sonucu değiştirmedi); ikinci
-ayar düğmesi olarak kalibrasyon fazına bırakıldı.
+plandaki arabayla uzaktaki aracı birleştirdi). Aynı sebeple bir yaya track'i
+geçen bir araçla eşleşip ömrü ortasında sınıf değiştirebiliyor — canlı koşuda
+aynı `track_id` altında hem "Kişi tespit edildi" hem "Araç takibi kayboldu"
+olayları gözlendi. `appearance_thresh` de config'e alındı ama bu bulguda etkisiz
+çıktı (0.4 / 0.25 sonucu değiştirmedi); ikinci ayar düğmesi olarak kalibrasyon
+fazına bırakıldı.
+
+**Durum.** Mekanizma doğrulandı ve çalışıyor; **üretimde kullanılacak
+`proximity_thresh` değeri henüz kararlaştırılmadı** — açık konu olarak §13'te
+takip ediliyor. `with_reid: false` varsayılanı o karara kadar değişmez.
 
 **Genel ders.** Bir ayarın açık olması çalıştığı anlamına gelmiyor. `with_reid`
 `true` görünüyor, ReID modeli yükleniyor, CPU harcıyor — ama sonuca etkisi sıfır.
@@ -375,3 +382,15 @@ Her sprint çıktısı bu senaryonun bir parçasını çalışır hale getirmeli
 - Video verisi henüz çekilmedi (plan: 4-6 kısa oturum, farklı saatler, ~30-45 dk, 1080p) —
   ilk geliştirme herhangi bir örnek videoyla başlayabilir
 - Yarışma teması netleşince kapsam pivotu gelebilir — modüler yapı bunun sigortası
+- **Üretimde kullanılacak `tracking.proximity_thresh` değeri.** ReID mekanizması
+  doğrulandı ve çalışıyor (§10.1): kapanma sonrası kimlik korunuyor ve hayalet
+  track sayısı 36'dan 12'ye indi. Ancak üretim değeri, **yanlış birleşme riski**
+  ile **kimlik geri kazanımı** arasında bir denge gerektiriyor — ölçülen uçta
+  (`0.0`) uzamsal kısıt tamamen kalktığı için benzer görünen iki araç
+  birleşebiliyor, hatta bir yaya track'i geçen bir araçla eşleşip ömrü ortasında
+  sınıf değiştirebiliyor (aynı `track_id` altında hem "Kişi tespit edildi" hem
+  "Araç takibi kayboldu" olayları görüldü). Tam kalibrasyon fazında karara
+  bağlanacak: GPU (CUDA wheel) + geniş ve temsili veri ile `proximity_thresh`,
+  `appearance_thresh` ve gerekirse eşleştirmede sınıf uyumu zorunluluğu birlikte
+  değerlendirilecek. `with_reid: false` varsayılanı bu karara kadar aynen kalır
+  (CPU performans gerekçesi değişmedi).
