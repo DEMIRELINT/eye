@@ -16,11 +16,11 @@ teknoloji seçim gerekçeleri için ORAYA BAK, buraya kopyalama.
 - Docker Compose — 2 servis: `processing`, `api`
 
 ## Komutlar
-> TODO: ilk iskelet kurulunca `/init` çalıştırıp buradaki placeholder'ları
-> gerçek komutlarla değiştir.
-- Test: `TODO`
-- Çalıştır (dev): `TODO`
-- Docker: `docker compose up`
+- Kurulum: `.venv/Scripts/pip install -e ".[dev]"`
+- Test: `.venv/Scripts/pytest`
+- API (dev): `.venv/Scripts/uvicorn src.api.app:create_app --factory --reload`
+- Dashboard (dev): `cd dashboard && npm install && npm run dev` — Node.js henüz kurulu değil
+- Docker: `docker compose up` — Dockerfile'lar henüz yazılmadı, compose sadece servisleri tanımlıyor
 
 ## Proje Yapısı
 ```
@@ -57,9 +57,13 @@ docs/DESIGN.md    # tam tasarım raporu — kararların gerekçesi
   değişken/fonksiyon adları, commit mesajları.
 
 ## Git İş Akışı
-Her aşama bitince: push yap, branch temizliğini SEN yap (checkout main, pull,
-branch -d). PR açmak ve merge etmek KULLANICIYA aittir — bunu asla otomatik
-yapma, sadece "PR'a hazır" de ve bekle.
+Her aşama bitince: push yap, PR aç, PR açıklamasına değişen dosyaları ve
+pytest sonucunu yaz, SONRA merge et — hepsini kendin yap, kullanıcıdan onay
+BEKLEME. Merge sonrası branch temizliğini de kendin yap. Merge ettikten sonra
+kullanıcıya kısa bir özet göster: ne değişti, testler geçti mi.
+(Not: Bu kural sadece tek geliştiricili/solo branch'ler için geçerli. Takım
+arkadaşının PR'ları geldiğinde bu kural GEÇERSİZDİR — o PR'lar mutlaka
+kullanıcı onayı bekler, otomatik merge edilmez.)
 
 ## Ben kimim (Claude Code'a not)
 İki geliştirici de bu alanda ilk kez çalışıyor, elle kod yazma deneyimleri sınırlı.

@@ -9,3 +9,5 @@ frames/
 *.pt
 *.onnx
 node_modules/
+*.egg-info/
+*.db

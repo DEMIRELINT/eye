@@ -1,0 +1,56 @@
+# DESIGN §7: 2 container. 5 ayri container BILINCLI OLARAK yapilmadi -
+# modulerlik kod seviyesinde saglaniyor, operasyonel yuk 2 kisilik ekibe gore dengelendi.
+#
+# ASAMA 0 NOTU: Dockerfile'lar henuz yazilmadi. Bu dosya iki servisin
+# sinirlarini ve sorumluluklarini simdiden sabitler; build satirlari
+# Dockerfile'lar eklenince yorumdan cikarilacak.
+
+services:
+  # Ingest + Inference + Tracking + Event/Storage tek surecte calisir;
+  # moduller arasi iletisim dogrudan fonksiyon cagrisiyla olur.
+  processing:
+    # build:
+    #   context: .
+    #   dockerfile: docker/processing.Dockerfile
+    image: eye-processing:dev
+    env_file:
+      # .env gitignore'da; henuz olusturulmamissa compose hata vermesin.
+      - path: .env
+        required: false
+    volumes:
+      # Kanit kareleri ve SQLite dosyasi iki container arasinda paylasilir
+      # (DESIGN §7: v1'de mesaj kuyruguna gerek yok).
+      - ./frames:/app/frames
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    restart: unless-stopped
+    # GPU erisimi bu container'da (gelistirme donanimi: RTX 2060).
+    # NVIDIA Container Toolkit kurulunca acilacak:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # FastAPI + WebSocket + dashboard statik dosyalari.
+  api:
+    # build:
+    #   context: .
+    #   dockerfile: docker/api.Dockerfile
+    image: eye-api:dev
+    env_file:
+      # .env gitignore'da; henuz olusturulmamissa compose hata vermesin.
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      # Ayni kanit ve veritabani dosyalarini SALT OKUNUR baglar; API yazmaz.
+      - ./frames:/app/frames:ro
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    depends_on:
+      - processing
+    restart: unless-stopped
