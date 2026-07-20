@@ -6,6 +6,7 @@ project_name: "EYE"
 
 camera:
   # Video dosyasi yolu VEYA RTSP URL'i. FileSource/RTSPSource secimi buna gore yapilir.
+  # Goreli yollar repo kokune gore cozulur. scripts/play_source.py bu degeri okur.
   source: "data/sample.mp4"
   camera_id: "cam-01"
   # RTSP akisi koptugunda yeniden baglanma denemeleri arasi bekleme (DESIGN §9.2)

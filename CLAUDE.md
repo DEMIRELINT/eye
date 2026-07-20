@@ -45,8 +45,10 @@ docs/DESIGN.md    # tam tasarım raporu — kararların gerekçesi
    §5'teki JSON şeması üzerinden konuşurlar.
 4. **Confidence threshold, model adı, API anahtarları — hiçbiri hardcode edilmez.**
    Config dosyasından okunur.
-5. **`main` branch'e doğrudan push yok.** Her değişiklik branch + PR. Review
-   olmadan merge etme.
+5. **`main` branch'e doğrudan push yok. Solo/tek geliştiricili branch'lerde
+   push+PR+merge kullanıcı onayı beklenmeden otomatik yapılabilir (bkz. §Git İş
+   Akışı). Takım arkadaşının açtığı PR'larda bu istisna GEÇERLİ DEĞİL — mutlaka
+   kullanıcı review'i ve onayı gerekir, otomatik merge edilmez.**
 6. **Ham video/görüntü verisi asla commit edilmez.** `frames/`, `*.mp4`, `*.avi`
    gitignore'da olmalı. Sadece kısa, anonimleştirilmiş örnek klipler repoya girebilir.
 
@@ -55,6 +57,15 @@ docs/DESIGN.md    # tam tasarım raporu — kararların gerekçesi
 - Test yoksa yeni bir data dönüşüm fonksiyonu (detection→track→event) tamamlanmış sayılmaz.
 - Türkçe: kullanıcıya görünen metinler (event description, UI). İngilizce: kod,
   değişken/fonksiyon adları, commit mesajları.
+
+## Git İş Akışı
+Her aşama bitince: push yap, PR aç, PR açıklamasına değişen dosyaları ve
+pytest sonucunu yaz, SONRA merge et — hepsini kendin yap, kullanıcıdan onay
+BEKLEME. Merge sonrası branch temizliğini de kendin yap. Merge ettikten sonra
+kullanıcıya kısa bir özet göster: ne değişti, testler geçti mi.
+(Not: Bu kural sadece tek geliştiricili/solo branch'ler için geçerli. Takım
+arkadaşının PR'ları geldiğinde bu kural GEÇERSİZDİR — o PR'lar mutlaka
+kullanıcı onayı bekler, otomatik merge edilmez.)
 
 ## Ben kimim (Claude Code'a not)
 İki geliştirici de bu alanda ilk kez çalışıyor, elle kod yazma deneyimleri sınırlı.
