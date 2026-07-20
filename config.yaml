@@ -1,0 +1,42 @@
+# Varsayilan ayarlar. Bu dosya repoya girer; makineye ozel degerler .env ile
+# override edilir (bkz. .env.example). Kodda hicbir ayar hardcode edilmez.
+
+# Proje adi henuz kesinlesmedi (DESIGN §13) - kodda sabit yazilmaz, buradan okunur.
+project_name: "EYE"
+
+camera:
+  # Video dosyasi yolu VEYA RTSP URL'i. FileSource/RTSPSource secimi buna gore yapilir.
+  source: "data/sample.mp4"
+  camera_id: "cam-01"
+  # RTSP akisi koptugunda yeniden baglanma denemeleri arasi bekleme (DESIGN §9.2)
+  reconnect_delay_s: 3.0
+
+detection:
+  model_name: "yolo11n.pt"
+  # DESIGN §9.3: 0.5 ile basla, gercek veriyle kalibre edilecek.
+  confidence_threshold: 0.5
+  # COCO sinif adlari. car/truck/bus, Detector icinde "vehicle" olarak normalize edilir.
+  classes_of_interest:
+    - person
+    - car
+    - truck
+    - bus
+    - bicycle
+    - motorcycle
+
+tracking:
+  tracker_config: "botsort.yaml"
+  # DESIGN §4: kisa kapanmalarda track ID korunsun diye ReID acik.
+  with_reid: true
+  # Kamera sabit oldugu icin hareket kompanzasyonu kapali (hiz kazanci).
+  gmc_method: "none"
+
+storage:
+  database_path: "data/eye.db"
+  evidence_dir: "frames"
+  # Track pozisyonlari her karede degil, bu frekansta orneklenir (DESIGN §5).
+  position_sample_hz: 1.5
+
+api:
+  host: "0.0.0.0"
+  port: 8000
