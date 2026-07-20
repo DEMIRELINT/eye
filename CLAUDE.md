@@ -16,11 +16,11 @@ teknoloji seçim gerekçeleri için ORAYA BAK, buraya kopyalama.
 - Docker Compose — 2 servis: `processing`, `api`
 
 ## Komutlar
-> TODO: ilk iskelet kurulunca `/init` çalıştırıp buradaki placeholder'ları
-> gerçek komutlarla değiştir.
-- Test: `TODO`
-- Çalıştır (dev): `TODO`
-- Docker: `docker compose up`
+- Kurulum: `.venv/Scripts/pip install -e ".[dev]"`
+- Test: `.venv/Scripts/pytest`
+- API (dev): `.venv/Scripts/uvicorn src.api.app:create_app --factory --reload`
+- Dashboard (dev): `cd dashboard && npm install && npm run dev` — Node.js henüz kurulu değil
+- Docker: `docker compose up` — Dockerfile'lar henüz yazılmadı, compose sadece servisleri tanımlıyor
 
 ## Proje Yapısı
 ```

@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eye"
+version = "0.1.0"
+description = "Moduler saha istihbarati ve video analitik sistemi"
+requires-python = ">=3.11"
+
+# Surumler bilerek sabitlenmistir (== ile). Iki gelistirici de ayni ortami kursun diye.
+# Yukseltme yapilacaksa ayri bir PR'da, tek tek ve test calistirarak yapilir.
+dependencies = [
+    "ultralytics==8.4.102",
+    # opencv-python 5.x cok yeni; ultralytics ekosistemi 4.x uzerinde olgun. 4.x'te kaliyoruz.
+    "opencv-python==4.11.0.86",
+    "fastapi==0.139.2",
+    "uvicorn==0.51.0",
+    "pydantic==2.13.4",
+    # config.yaml + .env okumak icin (DESIGN §9: hicbir ayar hardcode edilmez)
+    "pydantic-settings==2.14.2",
+    "pyyaml==6.0.3",
+    "websockets==16.1.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+]
+
+# Katmanlar ayri paketler; repo kokunden "from src.storage.schemas import Event"
+# seklinde import edilirler.
+[tool.setuptools]
+packages = [
+    "src",
+    "src.ingest",
+    "src.inference",
+    "src.tracking",
+    "src.storage",
+    "src.events",
+    "src.api",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
