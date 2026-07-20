@@ -3,8 +3,8 @@
 Sabit kameradan gelen görüntüyü tespit → takip → yapılandırılmış olay kaydına
 dönüştürür ve bir web dashboard'unda canlı olarak gösterir.
 
-> **Durum: Aşama 0 — iskelet.** Dosya yapısı ve veri sözleşmesi hazır;
-> iş mantığı henüz yazılmadı.
+> **Durum: Aşama 1 — kaynak → ekran.** Video dosyası `FileSource` üzerinden
+> okunup ekranda oynatılabiliyor. Tespit, takip ve olay kaydı henüz yazılmadı.
 
 Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 
@@ -18,6 +18,13 @@ Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 
 # Testler
 .venv/Scripts/pytest
+
+# Video kaynağını ekranda oynat — çıkmak için 'q'
+# Kaynak varsayılan olarak config.yaml'daki camera.source'tan gelir.
+.venv/Scripts/python scripts/play_source.py
+
+# Başka bir video denemek için:
+.venv/Scripts/python scripts/play_source.py --source data/baska_video.mp4
 
 # API (iskelet — endpoint gövdeleri henüz boş)
 .venv/Scripts/uvicorn src.api.app:create_app --factory --reload
