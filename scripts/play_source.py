@@ -1,7 +1,7 @@
-"""Video kaynagini oynatip uzerine YOLO11n tespitlerini cizen gelistirme scripti.
+"""Video kaynagini oynatip uzerine tespit + track ID cizen gelistirme scripti.
 
-Asama 2: kaynak -> tespit -> ekran. Takip, olay motoru, kayit YOK
-(CLAUDE.md KESIN KURAL 1).
+Asama 3: kaynak -> tespit -> takip -> ekran. Olay motoru, SQLite kaydi ve API
+YOK (CLAUDE.md KESIN KURAL 1).
 
 Cizim yalnizca ekrana giden kare uzerinde yapilir. Bu asamada diske kare
 yazilmiyor; kanit karesi eklendiginde de cizimli goruntu ASLA diske gitmez
@@ -22,20 +22,24 @@ from src.config import Settings, get_settings
 from src.inference.detector import Detector
 from src.ingest.file_source import FileSource
 from src.ingest.frame_source import Frame
-from src.storage.schemas import Detection
+from src.storage.schemas import Detection, Track
+from src.tracking.tracker import Tracker
 
 WINDOW_TITLE = "EYE - kaynak onizleme"
 # Olculen FPS bu kadar karenin ortalamasi uzerinden hesaplanir; tek kareye
 # bakmak sayiyi okunamayacak kadar zipzip oynatiyor.
 FPS_WINDOW = 30
 
-# Sinif basina sabit renk (BGR) - ayni sinif her karede ayni renkte gorunsun.
-CLASS_COLORS = {
-    "person": (0, 255, 0),
-    "vehicle": (255, 128, 0),
-    "bicycle": (0, 200, 255),
-}
-DEFAULT_COLOR = (200, 200, 200)
+# Track ID'ye gore donen renk paleti (BGR). Sinifa degil ID'ye baglamak
+# bilincli: ID degisirse renk de degisir, yani takip hatasi ekranda hemen gorulur.
+TRACK_COLORS = [
+    (0, 255, 0),
+    (255, 128, 0),
+    (0, 200, 255),
+    (255, 0, 200),
+    (0, 128, 255),
+    (200, 255, 0),
+]
 
 
 def parse_args() -> argparse.Namespace:
@@ -61,28 +65,71 @@ def resolve_settings(source_override: str | None) -> Settings:
     return overridden
 
 
-def draw_detections(frame: Frame, detections: list[Detection]) -> None:
-    """Her tespit icin kutuyu ve "sinif guven" etiketini kareye cizer."""
-    for detection in detections:
+def draw_tracks(frame: Frame, tracks: list[Track], detections: list[Detection]) -> int:
+    """Her aktif track icin kutuyu ve "#id sinif guven" etiketini cizer.
+
+    Kutu koordinati Track semasinda YOKTUR (DESIGN §5 bilincli olarak kutu
+    tutmaz), bu yuzden track'in bu karedeki detection_id'si uzerinden ilgili
+    Detection'a geri gidilir. Cizilen track sayisi dondurulur.
+    """
+    by_id = {detection.detection_id: detection for detection in detections}
+    drawn = 0
+
+    for track in tracks:
+        if track.status != "active" or not track.detection_ids:
+            continue
+        detection = by_id.get(track.detection_ids[-1])
+        if detection is None:
+            continue
+
         x, y, width, height = detection.bbox
-        color = CLASS_COLORS.get(detection.object_class, DEFAULT_COLOR)
+        color = TRACK_COLORS[_numeric_track_id(track.track_id) % len(TRACK_COLORS)]
         cv2.rectangle(frame, (x, y), (x + width, y + height), color, 2)
 
-        label = f"{detection.object_class} {detection.confidence:.2f}"
+        label = f"#{_numeric_track_id(track.track_id)} {track.object_class} {detection.confidence:.2f}"
         # Etiket kutunun ustune yazilir; kare tepesindeyse kutunun icine kayar.
         label_y = y - 6 if y - 6 > 10 else y + 16
         cv2.putText(frame, label, (x, label_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3)
         cv2.putText(frame, label, (x, label_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
+        drawn += 1
+
+    return drawn
 
 
-def draw_overlay(frame: Frame, frame_index: int, process_fps: float, detection_count: int) -> None:
-    """Kare numarasi, islem FPS'i ve tespit sayisini karenin sag ust kosesine yazar."""
+def _numeric_track_id(track_id: str) -> int:
+    """"trk_0231" -> 231; ekranda kisa okunsun diye."""
+    _, _, digits = track_id.partition("_")
+    return int(digits) if digits.isdigit() else 0
+
+
+def log_recovered_tracks(tracks: list[Track], previous_status: dict[str, str]) -> None:
+    """Kaybolup geri donen track'leri konsola yazar ve durum defterini gunceller.
+
+    Bu, Asama 4'teki `track_recovered` olayinin CANLI ONIZLEMESIDIR - burada
+    Event URETILMEZ, sadece log basilir (KESIN KURAL 1).
+    """
+    for track in tracks:
+        was = previous_status.get(track.track_id)
+        if was == "lost" and track.status == "active":
+            print(f"track #{_numeric_track_id(track.track_id)} yeniden eslesti")
+        previous_status[track.track_id] = track.status
+
+
+def draw_overlay(
+    frame: Frame,
+    frame_index: int,
+    process_fps: float,
+    detection_count: int,
+    track_count: int,
+) -> None:
+    """Kare numarasi, islem FPS'i, tespit ve track sayisini sag ust koseye yazar."""
     height, width = frame.shape[:2]
     lines = [
         f"Frame: {frame_index}",
-        # DESIGN §3'un olctugu sayi bu: okuma + tespit + cizim dahil dongu hizi.
+        # DESIGN §3'un olctugu sayi bu: okuma + tespit + takip + cizim dahil dongu hizi.
         f"Islem FPS: {process_fps:.1f}",
         f"Tespit: {detection_count}",
+        f"Track: {track_count}",
     ]
 
     for row, text in enumerate(lines):
@@ -99,9 +146,13 @@ def play(settings: Settings) -> None:
     frame_times: deque[float] = deque(maxlen=FPS_WINDOW)
 
     detector = Detector(settings)
-    # Model yuklemesi (ve gerekirse indirmesi) dongu baslamadan yapilir ki
+    tracker = Tracker(settings)
+    # Model yuklemeleri (ve gerekirse indirmeleri) dongu baslamadan yapilir ki
     # ilk karenin suresi FPS olcumunu bozmasin.
     detector.load()
+    tracker.load()
+    # track_id -> son gorulen durum; "yeniden eslesti" log'u bunun uzerinden calisir.
+    previous_status: dict[str, str] = {}
 
     # WINDOW_NORMAL: kullanici pencereyi fareyle kucultup buyutebilsin.
     cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
@@ -120,12 +171,16 @@ def play(settings: Settings) -> None:
                 break
 
             detections = detector.detect(frame)
-            draw_detections(frame, detections)
+            tracks = tracker.update(detections, frame)
+            log_recovered_tracks(tracks, previous_status)
+            track_count = draw_tracks(frame, tracks, detections)
             processed += 1
 
-            # Zaman damgasi tespitten SONRA alinir ki olculen hiz tespit suresini kapsasin.
+            # Zaman damgasi tespit+takipten SONRA alinir ki olculen hiz onlari kapsasin.
             frame_times.append(time.perf_counter())
-            draw_overlay(frame, source.frame_index, measured_fps(frame_times), len(detections))
+            draw_overlay(
+                frame, source.frame_index, measured_fps(frame_times), len(detections), track_count
+            )
 
             cv2.imshow(WINDOW_TITLE, frame)
             # waitKey(1): video kendi fps'ine yapay olarak yavaslatilmaz, boylece

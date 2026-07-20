@@ -3,13 +3,19 @@
 Sabit kameradan gelen görüntüyü tespit → takip → yapılandırılmış olay kaydına
 dönüştürür ve bir web dashboard'unda canlı olarak gösterir.
 
-> **Durum: Aşama 2 — tespit ekranda çalışıyor.** Video dosyası `FileSource`
-> üzerinden okunuyor, YOLO11n ile tespit ediliyor ve kutular ekrana çiziliyor.
-> Takip (BoT-SORT), olay motoru, SQLite kaydı ve API henüz yazılmadı.
+> **Durum: Aşama 3 — takip ekranda çalışıyor.** Video dosyası `FileSource`
+> üzerinden okunuyor, YOLO11n ile tespit ediliyor, BoT-SORT ile kalıcı track ID
+> atanıyor ve kutular `#id sınıf güven` etiketiyle ekrana çiziliyor.
+> Olay motoru, SQLite kaydı ve API henüz yazılmadı.
 >
-> Ölçülen işlem hızı: **17.9 FPS @ 1080p, CPU** (498 kare / 27.8 sn,
-> `data/sample.mp4`). DESIGN §3'teki ≥15 FPS hedefi CPU'da bile tutuyor;
-> GPU (CUDA wheel) ölçümü henüz yapılmadı — aşağıdaki TODO'ya bakın.
+> Ölçülen işlem hızı: **17.5 FPS @ 1080p, CPU** (498 kare / 28.5 sn,
+> `data/sample.mp4`), ReID kapalıyken. DESIGN §3'teki ≥15 FPS hedefi tutuyor.
+>
+> **ReID durumu:** Kod tarafı tamamen inşa edildi (`tracking.reid_model`
+> ayarıyla gerçek görünüm vektörü çıkarılıyor), ancak CPU'da maliyeti
+> 14.6 ms/kare — uçtan uca FPS 14.7'ye düşüyor, yani hedefin altına.
+> Bu yüzden `config.yaml`'da varsayılan **kapalı**. GPU (CUDA wheel)
+> kurulduktan sonra `tracking.with_reid: true` tek satırıyla açılır.
 
 Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 
@@ -27,8 +33,9 @@ Tüm tasarım kararları ve gerekçeleri: [`docs/DESIGN.md`](docs/DESIGN.md)
 # Gerçek modeli yükleyen smoke test — ilk çalıştırmada yolo11n.pt iner
 .venv/Scripts/pytest -m slow
 
-# Video kaynağını tespitlerle ekranda oynat — çıkmak için 'q'
-# Pencere yeniden boyutlandırılabilir; sağ üstte kare no / işlem FPS / tespit sayısı.
+# Video kaynağını tespit + track ID ile ekranda oynat — çıkmak için 'q'
+# Pencere yeniden boyutlandırılabilir; sağ üstte kare no / işlem FPS /
+# tespit ve track sayısı. Kutu rengi track ID'ye bağlı: renk değişirse ID değişmiştir.
 # Kaynak varsayılan olarak config.yaml'daki camera.source'tan gelir.
 .venv/Scripts/python scripts/play_source.py
 
@@ -46,7 +53,8 @@ Ayarlar için `.env.example` dosyasını `.env` olarak kopyalayın. Varsayılanl
 
 - **GPU:** `torch` şu an CPU sürümü (`2.13.0+cpu`, `torch.cuda.is_available()`
   False). RTX 2060 üzerinde CUDA kullanmak için PyTorch'un CUDA wheel'i ayrıca
-  kurulmalı; sonrasında `config.yaml` içinde `detection.device: "cuda"` yeterli.
+  kurulmalı; sonrasında `config.yaml` içinde `detection.device: "cuda"` ve
+  `tracking.with_reid: true` yeterli.
 - **Dashboard:** Node.js henüz kurulu değil. Kurulduktan sonra:
   `cd dashboard && npm install && npm run dev`
 - **Docker:** `docker-compose.yml` iki servisi tanımlıyor ama Dockerfile'lar

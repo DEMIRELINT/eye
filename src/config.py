@@ -59,6 +59,11 @@ class TrackingSettings(BaseModel):
     tracker_config: str = "botsort.yaml"
     with_reid: bool = True
     gmc_method: str = "none"
+    # ReID kodlayicisi icin agirlik. botsort.yaml'in varsayilani olan "auto",
+    # gorunum vektorlerini YOLO backbone'undan bekler; biz kendi tespitlerimizi
+    # besledigimiz icin o vektorler yoktur ve ReID sessizce devre disi kalir.
+    # Gercek bir agirlik vermek, with_reid=true'yu anlamli kilan sarttir.
+    reid_model: str = "yolo11n-cls.pt"
 
 
 class StorageSettings(BaseModel):
